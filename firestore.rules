@@ -1,0 +1,565 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.firebase.sign_in_provider == 'password'
+      );
+    }
+
+    function tokenEmail() {
+      return ('email' in request.auth.token && request.auth.token.email is string)
+        ? request.auth.token.email.lower()
+        : '';
+    }
+
+    // Apenas julianamteixeira01@gmail.com tem acesso total gerencial
+    function isAdmin() {
+      return isVerified() && tokenEmail() == 'julianamteixeira01@gmail.com';
+    }
+
+    function isUnitMember(unitId) {
+      return isVerified() && exists(/databases/$(database)/documents/units/$(unitId)/members/$(request.auth.uid));
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'inviteId', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('inviteId' in data) || isValidId(data.inviteId))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'role', 'assignedUnitId', 'assignedUnitName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'role', 'assignedUnitId', 'assignedUnitName', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.role in ['manager', 'operator', 'pending']
+        && data.assignedUnitId is string && data.assignedUnitId.size() <= 128
+        && data.assignedUnitName is string && data.assignedUnitName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupplier(data) {
+      return data.keys().hasAll(['name', 'whatsapp', 'notes', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'whatsapp', 'notes', 'active', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.whatsapp is string && data.whatsapp.size() <= 30
+        && data.notes is string && data.notes.size() <= 300
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['name', 'unitMeasure', 'minStock', 'sortOrder', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'unitMeasure', 'minStock', 'sortOrder', 'active', 'supplierId', 'supplierName', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.unitMeasure is string && data.unitMeasure.size() >= 1 && data.unitMeasure.size() <= 20
+        && data.minStock is int && data.minStock >= 0 && data.minStock <= 100000
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.active is bool
+        && (!('supplierId' in data) || (data.supplierId is string && data.supplierId.size() <= 128))
+        && (!('supplierName' in data) || (data.supplierName is string && data.supplierName.size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUnit(data) {
+      return data.keys().hasAll(['name', 'code', 'active', 'countedItems', 'totalItems', 'itemsToOrder', 'lastCountByName', 'lastCountByUid', 'lastCountAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'code', 'active', 'operatorUid', 'operatorEmail', 'countedItems', 'totalItems', 'itemsToOrder', 'lastCountByName', 'lastCountByUid', 'lastCountAt', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 20
+        && data.active is bool
+        && (!('operatorUid' in data) || (data.operatorUid is string && data.operatorUid.size() <= 128))
+        && (!('operatorEmail' in data) || (data.operatorEmail is string && data.operatorEmail.size() <= 150))
+        && data.countedItems is int && data.countedItems >= 0 && data.countedItems <= 500
+        && data.totalItems is int && data.totalItems >= 0 && data.totalItems <= 500
+        && data.itemsToOrder is int && data.itemsToOrder >= 0 && data.itemsToOrder <= 500
+        && data.lastCountByName is string && data.lastCountByName.size() <= 100
+        && data.lastCountByUid is string && data.lastCountByUid.size() <= 128
+        && data.lastCountAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUnitDirectory(data) {
+      return data.keys().hasAll(['unitId', 'name', 'code', 'active', 'claimed', 'updatedAt'])
+        && data.keys().hasOnly(['unitId', 'name', 'code', 'active', 'claimed', 'updatedAt'])
+        && isValidId(data.unitId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 20
+        && data.active is bool
+        && data.claimed is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUnitInvite(data) {
+      return data.keys().hasAll(['unitId', 'unitName', 'email', 'createdByUid', 'createdAt'])
+        && data.keys().hasOnly(['unitId', 'unitName', 'email', 'createdByUid', 'createdAt'])
+        && isValidId(data.unitId)
+        && data.unitName is string && data.unitName.size() >= 1 && data.unitName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150 && data.email == data.email.lower()
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUnitMember(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'unitId', 'inviteId', 'joinedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'unitId', 'inviteId', 'joinedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('email' in data) || (data.email is string && data.email.size() <= 150))
+        && isValidId(data.unitId)
+        && isValidId(data.inviteId)
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidUnitMinStock(data) {
+      return data.keys().hasAll(['unitId', 'productId', 'minStock', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['unitId', 'productId', 'minStock', 'updatedByUid', 'updatedAt'])
+        && isValidId(data.unitId)
+        && isValidId(data.productId)
+        && data.minStock is int && data.minStock >= 0 && data.minStock <= 100000
+        && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStockEntry(data) {
+      return data.keys().hasAll(['unitId', 'productId', 'productName', 'unitMeasure', 'minStock', 'currentCount', 'hasCount', 'status', 'qtyToOrder', 'updatedByUid', 'updatedByName', 'updatedAt'])
+        && data.keys().hasOnly(['unitId', 'productId', 'productName', 'unitMeasure', 'minStock', 'currentCount', 'hasCount', 'status', 'qtyToOrder', 'updatedByUid', 'updatedByName', 'updatedAt'])
+        && isValidId(data.unitId)
+        && isValidId(data.productId)
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120
+        && data.unitMeasure is string && data.unitMeasure.size() >= 1 && data.unitMeasure.size() <= 20
+        && data.minStock is int && data.minStock >= 0 && data.minStock <= 100000
+        && data.currentCount is int && data.currentCount >= 0 && data.currentCount <= 1000000
+        && data.hasCount is bool
+        && data.status in ['OK', 'PEDIR', 'SEM CONTAGEM']
+        && data.qtyToOrder is int && data.qtyToOrder >= 0 && data.qtyToOrder <= 1000000
+        && isValidId(data.updatedByUid)
+        && data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 100
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['unitId', 'unitName', 'actorUid', 'actorName', 'countedItems', 'totalItems', 'itemsToOrder', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['unitId', 'unitName', 'actorUid', 'actorName', 'countedItems', 'totalItems', 'itemsToOrder', 'summary', 'createdAt'])
+        && isValidId(data.unitId)
+        && data.unitName is string && data.unitName.size() >= 1 && data.unitName.size() <= 80
+        && isValidId(data.actorUid)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 100
+        && data.countedItems is int && data.countedItems >= 0 && data.countedItems <= 500
+        && data.totalItems is int && data.totalItems >= 0 && data.totalItems <= 500
+        && data.itemsToOrder is int && data.itemsToOrder >= 0 && data.itemsToOrder <= 500
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    function isValidConsolidatedOrder(data) {
+      return data.keys().hasAll(['supplierName', 'status', 'notes', 'totalUnits', 'totalProducts', 'totalQuantity', 'items', 'createdByUid', 'createdByName', 'createdAt'])
+        && data.keys().hasOnly(['supplierName', 'status', 'notes', 'totalUnits', 'totalProducts', 'totalQuantity', 'items', 'createdByUid', 'createdByName', 'createdAt'])
+        && data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 80
+        && data.status in ['sent', 'draft']
+        && data.notes is string && data.notes.size() <= 500
+        && data.totalUnits is int && data.totalUnits >= 1 && data.totalUnits <= 100
+        && data.totalProducts is int && data.totalProducts >= 1 && data.totalProducts <= 200
+        && data.totalQuantity is int && data.totalQuantity >= 0 && data.totalQuantity <= 1000000
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 100
+        && data.items[0] is map
+        && data.items[0].keys().hasAll(['productId', 'productName', 'unitMeasure', 'totalQty', 'breakdownText'])
+        && data.items[0].keys().hasOnly(['productId', 'productName', 'unitMeasure', 'totalQty', 'breakdownText'])
+        && data.items[0].productId is string
+        && data.items[0].productName is string
+        && data.items[0].unitMeasure is string
+        && data.items[0].totalQty is int
+        && data.items[0].breakdownText is string
+        && isValidId(data.createdByUid)
+        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 100
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOrderCycle(data) {
+      return data.keys().hasAll(['cycleNumber', 'startedAt', 'updatedByUid', 'updatedByName'])
+        && data.keys().hasOnly(['cycleNumber', 'startedAt', 'updatedByUid', 'updatedByName'])
+        && data.cycleNumber is int && data.cycleNumber >= 1 && data.cycleNumber <= 100000
+        && data.startedAt is timestamp
+        && isValidId(data.updatedByUid)
+        && data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 100;
+    }
+
+    // 4. Collection Rules
+
+    // Admins (apenas admin principal julianamteixeira01@gmail.com)
+    match /admins/{uid} {
+      allow get: if isAdmin() && isValidId(uid);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(uid)
+        && isValidAdminUser(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // Manager Invites (desativado para terceiros; apenas admin pode limpar registros antigos)
+    match /managerInvites/{inviteId} {
+      allow get, list: if isAdmin();
+      allow create, update: if false;
+      allow delete: if isAdmin() && isValidId(inviteId);
+    }
+
+    // Users (PII isolated)
+    match /users/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().role == 'pending' && incoming().assignedUnitId == '' && incoming().assignedUnitName == '') ||
+          (
+            incoming().role == 'operator'
+            && isValidId(incoming().assignedUnitId)
+            && existsAfter(/databases/$(database)/documents/units/$(incoming().assignedUnitId)/members/$(request.auth.uid))
+          )
+        );
+      allow update: if isVerified()
+        && isValidId(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            request.auth.uid == uid
+            && incoming().role == existing().role
+            && incoming().assignedUnitId == existing().assignedUnitId
+            && incoming().assignedUnitName == existing().assignedUnitName
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+          ) ||
+          (
+            request.auth.uid == uid
+            && incoming().role == 'operator'
+            && isValidId(incoming().assignedUnitId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'assignedUnitId', 'assignedUnitName', 'displayName', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/units/$(incoming().assignedUnitId)/members/$(request.auth.uid))
+          )
+        );
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // Suppliers
+    match /suppliers/{supplierId} {
+      allow get: if isVerified() && isValidId(supplierId);
+      allow list: if isVerified() && (isAdmin() || resource.data.active == true);
+      allow create: if isAdmin()
+        && isValidId(supplierId)
+        && isValidSupplier(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(supplierId)
+        && isValidSupplier(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'whatsapp', 'notes', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(supplierId);
+    }
+
+    // Master Product Catalog
+    match /products/{productId} {
+      allow get: if isVerified() && isValidId(productId);
+      allow list: if isVerified() && (isAdmin() || resource.data.active == true);
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'unitMeasure', 'minStock', 'sortOrder', 'active', 'supplierId', 'supplierName', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Public Non-PII Unit Directory for First Access (only unclaimed active units are listable publicly)
+    match /unitDirectory/{unitId} {
+      allow get: if isValidId(unitId) && (isAdmin() || (existing().active == true && existing().claimed == false));
+      allow list: if isAdmin() || (resource.data.active == true && resource.data.claimed == false);
+      allow create: if isAdmin()
+        && isValidId(unitId)
+        && isValidUnitDirectory(incoming())
+        && incoming().unitId == unitId
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(unitId)
+        && isValidUnitDirectory(incoming())
+        && incoming().unitId == existing().unitId
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().active == true
+            && existing().claimed == false
+            && incoming().claimed == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['claimed', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/units/$(unitId)/members/$(request.auth.uid))
+          )
+        );
+      allow delete: if isAdmin() && isValidId(unitId);
+    }
+
+    // Unit Invites (PII protected: only admin or exact invited email)
+    match /unitInvites/{inviteId} {
+      allow get: if isVerified() && isValidId(inviteId) && (isAdmin() || existing().email == tokenEmail());
+      allow list: if isVerified() && (isAdmin() || resource.data.email == tokenEmail());
+      allow create: if isAdmin()
+        && isValidId(inviteId)
+        && isValidUnitInvite(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/units/$(incoming().unitId));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(inviteId);
+    }
+
+    // Units & Subcollections
+    match /units/{unitId} {
+      allow get: if isVerified() && isValidId(unitId) && (isAdmin() || isUnitMember(unitId));
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(unitId)
+        && isValidUnit(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastCountAt == request.time;
+      allow update: if isVerified()
+        && isValidId(unitId)
+        && isValidUnit(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            // Claim atomically on First Access while unit has no responsible yet
+            tokenEmail() != 'julianamteixeira01@gmail.com'
+            && existing().active == true
+            && (!('operatorUid' in existing()) || existing().operatorUid == '')
+            && incoming().operatorUid == request.auth.uid
+            && incoming().operatorEmail.lower() == tokenEmail()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['operatorUid', 'operatorEmail', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/units/$(unitId)/members/$(request.auth.uid))
+          ) ||
+          (
+            isUnitMember(unitId)
+            && incoming().lastCountByUid == request.auth.uid
+            && incoming().lastCountAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['countedItems', 'totalItems', 'itemsToOrder', 'lastCountByName', 'lastCountByUid', 'lastCountAt', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(unitId);
+
+      // Verified Unit Members (Master Gate)
+      match /members/{uid} {
+        allow get: if isVerified() && isValidId(unitId) && isValidId(uid) && (isAdmin() || request.auth.uid == uid);
+        allow list: if isAdmin() && isValidId(unitId);
+        allow create: if isVerified()
+          && isValidId(unitId)
+          && isValidId(uid)
+          && isValidUnitMember(incoming())
+          && incoming().uid == uid
+          && incoming().unitId == unitId
+          && incoming().joinedAt == request.time
+          && exists(/databases/$(database)/documents/units/$(unitId))
+          && (
+            isAdmin() ||
+            (
+              // Primeiro Acesso: reivindica unidade livre com diretório claimed == false
+              request.auth.uid == uid
+              && tokenEmail() != 'julianamteixeira01@gmail.com'
+              && incoming().inviteId == 'first_access'
+              && get(/databases/$(database)/documents/unitDirectory/$(unitId)).data.active == true
+              && get(/databases/$(database)/documents/unitDirectory/$(unitId)).data.claimed == false
+              && getAfter(/databases/$(database)/documents/unitDirectory/$(unitId)).data.claimed == true
+            ) ||
+            (
+              request.auth.uid == uid
+              && get(/databases/$(database)/documents/unitInvites/$(incoming().inviteId)).data.email == tokenEmail()
+              && get(/databases/$(database)/documents/unitInvites/$(incoming().inviteId)).data.unitId == unitId
+            )
+          );
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(unitId) && isValidId(uid);
+      }
+
+      // Per-Unit Minimum Stock Overrides
+      match /minStocks/{productId} {
+        allow get: if isVerified() && isValidId(unitId) && isValidId(productId) && (isAdmin() || isUnitMember(unitId));
+        allow list: if isVerified() && isValidId(unitId) && (isAdmin() || (isUnitMember(unitId) && resource.data.unitId == unitId));
+        allow create: if isAdmin()
+          && isValidId(unitId)
+          && isValidId(productId)
+          && isValidUnitMinStock(incoming())
+          && incoming().unitId == unitId
+          && incoming().productId == productId
+          && incoming().updatedByUid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/units/$(unitId))
+          && existsAfter(/databases/$(database)/documents/products/$(productId));
+        allow update: if isAdmin()
+          && isValidId(unitId)
+          && isValidId(productId)
+          && isValidUnitMinStock(incoming())
+          && incoming().unitId == existing().unitId
+          && incoming().productId == existing().productId
+          && incoming().updatedByUid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['minStock', 'updatedByUid', 'updatedAt']);
+        allow delete: if isAdmin() && isValidId(unitId) && isValidId(productId);
+      }
+
+      // Unit Stock Entries
+      match /entries/{productId} {
+        allow get: if isVerified() && isValidId(unitId) && isValidId(productId) && (isAdmin() || isUnitMember(unitId));
+        allow list: if isVerified() && isValidId(unitId) && (isAdmin() || (isUnitMember(unitId) && resource.data.unitId == unitId));
+        allow create: if isVerified()
+          && isValidId(unitId)
+          && isValidId(productId)
+          && isValidStockEntry(incoming())
+          && incoming().unitId == unitId
+          && incoming().productId == productId
+          && incoming().updatedByUid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/units/$(unitId))
+          && exists(/databases/$(database)/documents/products/$(productId))
+          && (isAdmin() || isUnitMember(unitId));
+        allow update: if isVerified()
+          && isValidId(unitId)
+          && isValidId(productId)
+          && isValidStockEntry(incoming())
+          && incoming().unitId == existing().unitId
+          && incoming().productId == existing().productId
+          && incoming().updatedByUid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && (isAdmin() || isUnitMember(unitId))
+          && incoming().diff(existing()).affectedKeys().hasOnly(['productName', 'unitMeasure', 'minStock', 'currentCount', 'hasCount', 'status', 'qtyToOrder', 'updatedByUid', 'updatedByName', 'updatedAt']);
+        allow delete: if isAdmin() && isValidId(unitId) && isValidId(productId);
+      }
+    }
+
+    // CollectionGroup query on entries for Manager consolidation
+    match /{path=**}/entries/{productId} {
+      allow list: if isAdmin();
+    }
+
+    // CollectionGroup query on minStocks for Manager
+    match /{path=**}/minStocks/{productId} {
+      allow list: if isAdmin();
+    }
+
+    // Activity Logs (All unit updates timeline for Manager)
+    match /activityLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+      allow create: if isVerified()
+        && isValidId(logId)
+        && isValidActivityLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/units/$(incoming().unitId))
+        && (isAdmin() || isUnitMember(incoming().unitId));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+
+    // Consolidated Supplier Orders
+    match /consolidatedOrders/{orderId} {
+      allow get: if isAdmin() && isValidId(orderId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(orderId)
+        && isValidConsolidatedOrder(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidConsolidatedOrder(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes']);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Order Cycle Marker (Readable by verified users via get, writable by Admins)
+    match /orderCycles/{cycleId} {
+      allow get: if isVerified() && isValidId(cycleId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(cycleId)
+        && isValidOrderCycle(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().startedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(cycleId)
+        && isValidOrderCycle(incoming())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().startedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['cycleNumber', 'startedAt', 'updatedByUid', 'updatedByName']);
+      allow delete: if false;
+    }
+
+    // App Bootstrap Sentinel
+    match /appMeta/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(docId)
+        && incoming().keys().hasAll(['seededByUid', 'seededAt'])
+        && incoming().keys().hasOnly(['seededByUid', 'seededAt'])
+        && incoming().seededByUid == request.auth.uid
+        && incoming().seededAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

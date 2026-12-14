@@ -1,0 +1,290 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Explicitly granted manager/admin access record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "inviteId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and unit assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "photoURL": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "role": { "type": "string", "enum": ["manager", "operator", "pending"] },
+        "assignedUnitId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "assignedUnitName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "role", "assignedUnitId", "assignedUnitName", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Packaging or supply vendor for consolidated orders.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "whatsapp": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "whatsapp", "notes", "active", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Master packaging item linked to a supplier.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "unitMeasure": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "minStock": { "type": "integer" },
+        "sortOrder": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "supplierId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "supplierName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "unitMeasure", "minStock", "sortOrder", "active", "createdAt", "updatedAt"]
+    },
+    "Unit": {
+      "title": "Unit",
+      "description": "Store/branch unit that submits stock counts.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "active": { "type": "boolean" },
+        "operatorUid": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "operatorEmail": { "type": "string", "minLength": 0, "maxLength": 150 },
+        "countedItems": { "type": "integer" },
+        "totalItems": { "type": "integer" },
+        "itemsToOrder": { "type": "integer" },
+        "lastCountByName": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "lastCountByUid": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "lastCountAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "code", "active", "countedItems", "totalItems", "itemsToOrder", "lastCountByName", "lastCountByUid", "createdAt", "updatedAt"]
+    },
+    "UnitDirectory": {
+      "title": "UnitDirectory",
+      "description": "Minimal non-PII store directory exposing only unit names and claim availability for First Access.",
+      "type": "object",
+      "properties": {
+        "unitId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "active": { "type": "boolean" },
+        "claimed": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["unitId", "name", "code", "active", "claimed", "updatedAt"]
+    },
+    "UnitInvite": {
+      "title": "UnitInvite",
+      "description": "Authorization linking a Google email to a specific unit.",
+      "type": "object",
+      "properties": {
+        "unitId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "unitName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["unitId", "unitName", "email", "createdByUid", "createdAt"]
+    },
+    "UnitMember": {
+      "title": "UnitMember",
+      "description": "Verified active operator membership inside a unit.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "minLength": 0, "maxLength": 150 },
+        "unitId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "inviteId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "unitId", "inviteId", "joinedAt"]
+    },
+    "StockEntry": {
+      "title": "StockEntry",
+      "description": "Current stock count for a specific product inside a unit.",
+      "type": "object",
+      "properties": {
+        "unitId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "unitMeasure": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "minStock": { "type": "integer" },
+        "currentCount": { "type": "integer" },
+        "hasCount": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["OK", "PEDIR", "SEM CONTAGEM"] },
+        "qtyToOrder": { "type": "integer" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedByName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["unitId", "productId", "productName", "unitMeasure", "minStock", "currentCount", "hasCount", "status", "qtyToOrder", "updatedByUid", "updatedByName", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Audit log entry recorded whenever a unit saves its inventory count.",
+      "type": "object",
+      "properties": {
+        "unitId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "unitName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "countedItems": { "type": "integer" },
+        "totalItems": { "type": "integer" },
+        "itemsToOrder": { "type": "integer" },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["unitId", "unitName", "actorUid", "actorName", "countedItems", "totalItems", "itemsToOrder", "summary", "createdAt"]
+    },
+    "ConsolidatedOrder": {
+      "title": "ConsolidatedOrder",
+      "description": "Single consolidated supplier order aggregating needs across all units.",
+      "type": "object",
+      "properties": {
+        "supplierName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["sent", "draft"] },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "totalUnits": { "type": "integer" },
+        "totalProducts": { "type": "integer" },
+        "totalQuantity": { "type": "integer" },
+        "items": { "type": "array" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["supplierName", "status", "notes", "totalUnits", "totalProducts", "totalQuantity", "items", "createdByUid", "createdByName", "createdAt"]
+    },
+    "AppMeta": {
+      "title": "AppMeta",
+      "description": "One-time bootstrap sentinel document.",
+      "type": "object",
+      "properties": {
+        "seededByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seededAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seededByUid", "seededAt"]
+    },
+    "UnitMinStock": {
+      "title": "UnitMinStock",
+      "description": "Per-unit minimum stock override for a specific product.",
+      "type": "object",
+      "properties": {
+        "unitId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "minStock": { "type": "integer" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["unitId", "productId", "minStock", "updatedByUid", "updatedAt"]
+    },
+    "ManagerInvite": {
+      "title": "ManagerInvite",
+      "description": "Manager-issued invitation granting admin/manager privileges to a verified Google email.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdByUid", "createdAt"]
+    },
+    "OrderCycle": {
+      "title": "OrderCycle",
+      "description": "Active ordering cycle marker used to distinguish updated units from pending ones without erasing last counts.",
+      "type": "object",
+      "properties": {
+        "cycleNumber": { "type": "integer" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedByName": { "type": "string", "minLength": 1, "maxLength": 100 }
+      },
+      "required": ["cycleNumber", "startedAt", "updatedByUid", "updatedByName"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin/manager privileges."
+    },
+    "/managerInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/ManagerInvite" },
+      "description": "Invitations granting manager privileges to verified Google emails."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profiles with PII isolation."
+    },
+    "/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Registered packaging and supply vendors."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Master packaging catalog linked to suppliers."
+    },
+    "/units/{unitId}": {
+      "schema": { "$ref": "#/entities/Unit" },
+      "description": "Registered operational units and their latest count summary."
+    },
+    "/unitDirectory/{unitId}": {
+      "schema": { "$ref": "#/entities/UnitDirectory" },
+      "description": "Public non-PII directory of unclaimed active units for First Access."
+    },
+    "/unitInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/UnitInvite" },
+      "description": "Manager-issued invitations linking a Google email to a unit."
+    },
+    "/units/{unitId}/members/{uid}": {
+      "schema": { "$ref": "#/entities/UnitMember" },
+      "description": "Verified operators linked to a unit."
+    },
+    "/units/{unitId}/minStocks/{productId}": {
+      "schema": { "$ref": "#/entities/UnitMinStock" },
+      "description": "Per-unit minimum stock overrides."
+    },
+    "/units/{unitId}/entries/{productId}": {
+      "schema": { "$ref": "#/entities/StockEntry" },
+      "description": "Stock counts for each product within a unit."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Chronological unit update events visible to managers."
+    },
+    "/consolidatedOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/ConsolidatedOrder" },
+      "description": "Consolidated supplier orders generated across all units."
+    },
+    "/orderCycles/{cycleId}": {
+      "schema": { "$ref": "#/entities/OrderCycle" },
+      "description": "Active ordering cycle marker controlling unit update status."
+    },
+    "/appMeta/{docId}": {
+      "schema": { "$ref": "#/entities/AppMeta" },
+      "description": "One-time bootstrap sentinel records."
+    }
+  }
+}

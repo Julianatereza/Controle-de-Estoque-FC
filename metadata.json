@@ -1,0 +1,6 @@
+{
+  "name": "Powerpack — Estoque & Pedido Único",
+  "description": "Controle de estoque multiunidades em estilo planilha com consolidação em tempo real e pedido único para fornecedor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
